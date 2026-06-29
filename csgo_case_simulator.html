@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <title>CS2 Ultimate Simulator PRO</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,400;0,700;0,900;1,900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0b0c0d;
+            --panel: #141619;
+            --gold: #e4ae39;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: #fff;
+            font-family: 'Roboto', sans-serif;
+            overflow: hidden; margin: 0;
+            user-select: none;
+        }
+
+        /* Навігація */
+        .nav-main {
+            background: rgba(0, 0, 0, 0.9);
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            position: relative; z-index: 100;
+        }
+
+        .nav-item {
+            text-transform: uppercase; font-weight: 700; font-size: 13px;
+            color: #555; cursor: pointer; letter-spacing: 1.5px;
+            padding: 18px 25px; transition: 0.2s;
+        }
+        .nav-item.active { color: #fff; border-bottom: 2px solid #fff; }
+
+        .nav-sub {
+            display: flex; justify-content: center; gap: 35px; padding: 12px 0;
+            background: rgba(255,255,255,0.02); border-bottom: 1px solid rgba(255,255,255,0.05);
+            font-size: 10px; font-weight: 700; color: #444; text-transform: uppercase;
+        }
+        .nav-sub div { cursor: pointer; }
+        .nav-sub .active { color: #fff; border-bottom: 1px solid #fff; padding-bottom: 2px; }
+
+        /* Контент */
+        .content-area {
+            height: calc(100vh - 110px); overflow-y: auto;
+            padding: 30px; max-width: 1400px; margin: 0 auto;
+        }
+
+        .grid-layout { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 15px; }
+
+        .item-card {
+            background: linear-gradient(180deg, #1e2124 0%, #121416 100%);
+            border: 1px solid rgba(255,255,255,0.03);
+            padding: 20px 10px; text-align: center; cursor: pointer;
+            transition: 0.2s; position: relative;
+        }
+        .item-card:hover { transform: translateY(-3px); background: #23262a; border-color: rgba(255,255,255,0.1); }
+        .item-card img { width: 110px; margin: 0 auto 10px; filter: drop-shadow(0 5px 15px rgba(0,0,0,0.5)); }
+        .item-card .title { font-size: 10px; font-weight: 700; color: #777; text-transform: uppercase; }
+
+        /* Модалка */
+        #case-modal {
+            display: none; position: fixed; inset: 0;
+            background: radial-gradient(circle, #1b1e22 0%, #080809 100%);
+            z-index: 1000; flex-direction: column; align-items: center; justify-content: center;
+        }
+
+        @keyframes dropIn {
+            0% { transform: translateY(-400px) scale(0.7); opacity: 0; }
+            100% { transform: translateY(0) scale(1); opacity: 1; }
+        }
+        .animate-case { width: 280px; animation: dropIn 0.6s cubic-bezier(0.15, 0.85, 0.35, 1.1) forwards; }
+
+        /* Ключ */
+        @keyframes keyDrop {
+            0% { transform: translateY(-300px); opacity: 0; }
+            100% { transform: translateY(0); opacity: 1; }
+        }
+        .key-img {
+            width: 90px; position: absolute; top: -100px; left: 50%; margin-left: -45px;
+            filter: drop-shadow(0 0 15px var(--gold)); display: none; z-index: 50;
+        }
+        .key-active { display: block; animation: keyDrop 0.4s ease-in forwards; }
+
+        /* Рулетка */
+        .roulette-container {
+            width: 960px; height: 180px; background: rgba(0,0,0,0.4);
+            border: 1px solid rgba(255,255,255,0.05);
+            position: relative; overflow: hidden; display: none; margin: 40px 0;
+        }
+        .roulette-track { display: flex; position: absolute; left: 0; top: 0; height: 100%; }
+        .slot {
+            min-width: 160px; display: flex; align-items: center; justify-content: center;
+            border-right: 1px solid rgba(255,255,255,0.03); position: relative;
+        }
+        .slot img { width: 120px; }
+        .rarity-line { position: absolute; bottom: 0; left: 0; width: 100%; height: 4px; }
+        .gold-line {
+            position: absolute; left: 50%; top: 0; width: 2px; height: 100%;
+            background: var(--gold); z-index: 10; box-shadow: 0 0 15px var(--gold);
+        }
+
+        /* Кнопки */
+        .btn-action {
+            background: #3e4f35; border: 1px solid #5a754a; padding: 12px 50px;
+            font-weight: 900; text-transform: uppercase; cursor: pointer; color: #a5c393; transition: 0.2s;
+        }
+        .btn-action:hover { background: #4e6b3d; color: #fff; }
+        .btn-action:disabled { opacity: 0.2; pointer-events: none; }
+        .btn-back {
+            background: #24292e; border: 1px solid rgba(255,255,255,0.1); padding: 12px 40px;
+            font-weight: 700; text-transform: uppercase; font-size: 12px;
+        }
+
+        .flash-overlay { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 2000; }
+        @keyframes doFlash { 0% { opacity: 1; } 100% { opacity: 0; } }
+        
+        /* Glow effect for cheat confirmation */
+        .balance-glow {
+            transition: all 0.3s ease;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="nav-main">
+        <div class="nav-item" id="nav-inv" onclick="changeTab('inv')">Інвентар</div>
+        <div class="nav-item active" id="nav-cases" onclick="changeTab('cases')">Спорядження</div>
+        <div class="nav-item">Грати</div>
+        <div class="nav-item">Магазин</div>
+        <div class="absolute right-10 flex items-center gap-3">
+            <div class="bg-[#1c1f21] border border-[#333] px-4 py-1 font-bold text-[#4ade80] balance-glow" id="balance">$100.00</div>
+            <div class="w-8 h-8 bg-gray-700 rounded-sm"></div>
+        </div>
+    </div>
+
+    <div class="nav-sub">
+        <div>Все</div><div>Екіпірування</div><div class="active">Контейнери</div><div>Торговий майданчик</div>
+    </div>
+
+    <main class="content-area">
+        <div class="grid-layout" id="main-grid"></div>
+    </main>
+
+    <div id="case-modal">
+        <h2 id="modal-title" class="text-3xl font-black italic uppercase mb-8 tracking-tighter">CASE NAME</h2>
+        
+        <div class="relative" id="anim-stage">
+            <img id="m-key" src="https://raw.githubusercontent.com/ByMykel/counter-strike-image-tracker/main/static/panorama/images/econ/tools/weapon_case_key_png.png" class="key-img">
+            <img id="static-case" src="" class="animate-case">
+        </div>
+
+        <div id="roulette-view" class="roulette-container">
+            <div class="gold-line"></div>
+            <div id="track" class="roulette-track"></div>
+        </div>
+
+        <div class="h-28 flex flex-col items-center justify-center mb-4">
+            <div id="result-box" class="hidden text-center opacity-0 transition-all duration-500 scale-90">
+                <!-- Сюди динамічно пишеться виграш -->
+            </div>
+        </div>
+
+        <div class="flex gap-4">
+            <button id="btn-spin" class="btn-action">Відкрити ($2.50)</button>
+            <button onclick="closeModal()" class="btn-back">Назад</button>
+        </div>
+    </div>
+
+    <div id="flash" class="flash-overlay"></div>
+
+    <script>
+        const API = "https://raw.githubusercontent.com/ByMykel/CSGO-API/main/public/api/en/crates.json";
+        let state = { money: 100, inventory: [], cases: [], tab: 'cases', opening: false, guaranteedRare: false };
+        const ODDS = [ {id:'rarity_ancient',w:0.26}, {id:'rarity_ancient_weapon',w:0.64}, {id:'rarity_legendary_weapon',w:3.2}, {id:'rarity_mythical_weapon',w:16}, {id:'rarity_rare_weapon',w:79.9} ];
+        
+        // Аудіо об'єкти для локальних файлів
+        const localSounds = {
+            click: new Audio('click.mp3'),
+            key: new Audio('key.mp3'),
+            flash: new Audio('flash.mp3'),
+            win: new Audio('win.mp3')
+        };
+
+        // Задаємо гучність
+        for (let s in localSounds) {
+            localSounds[s].volume = 0.5;
+        }
+
+        let audioCtx = null;
+        let animationFrameId = null;
+
+        function getAudioContext() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            return audioCtx;
+        }
+
+        // --- ВБУДОВАНІ СИНТЕЗАТОРИ (ФОЛБЕК, ЯКЩО НЕМАЄ ЛОКАЛЬНИХ ФАЙЛІВ) ---
+        function playClickSynth() {
+            try {
+                const ctx = getAudioContext();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                const filter = ctx.createBiquadFilter();
+                osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(900, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(180, ctx.currentTime + 0.02);
+                filter.type = 'highpass'; filter.frequency.setValueAtTime(300, ctx.currentTime);
+                gain.gain.setValueAtTime(0.08, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.02);
+                osc.start(); osc.stop(ctx.currentTime + 0.02);
+            } catch(e){}
+        }
+
+        function playKeyDropSynth() {
+            try {
+                const ctx = getAudioContext();
+                const osc1 = ctx.createOscillator();
+                const osc2 = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc1.connect(gain); osc2.connect(gain); gain.connect(ctx.destination);
+                osc1.frequency.setValueAtTime(1300, ctx.currentTime);
+                osc2.frequency.setValueAtTime(1600, ctx.currentTime);
+                gain.gain.setValueAtTime(0.12, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.15);
+                osc1.start(); osc2.start();
+                osc1.stop(ctx.currentTime + 0.15); osc2.stop(ctx.currentTime + 0.15);
+            } catch(e){}
+        }
+
+        function playFlashSynth() {
+            try {
+                const ctx = getAudioContext();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain); gain.connect(ctx.destination);
+                osc.frequency.setValueAtTime(130, ctx.currentTime);
+                osc.frequency.linearRampToValueAtTime(35, ctx.currentTime + 0.35);
+                gain.gain.setValueAtTime(0.25, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.35);
+                osc.start(); osc.stop(ctx.currentTime + 0.35);
+            } catch(e){}
+        }
+
+        function playWinSynth(rarity) {
+            try {
+                const ctx = getAudioContext();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain); gain.connect(ctx.destination);
+                let freq = 440;
+                if(rarity === 'rarity_ancient') freq = 880; 
+                else if(rarity === 'rarity_ancient_weapon') freq = 660; 
+                osc.frequency.setValueAtTime(freq, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(freq * 1.5, ctx.currentTime + 0.6);
+                gain.gain.setValueAtTime(0.15, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.6);
+                osc.start(); osc.stop(ctx.currentTime + 0.6);
+            } catch(e){}
+        }
+
+        // --- РОЗУМНА ФУНКЦІЯ ПРОГРАВАННЯ (ЛОКАЛЬНИЙ ФАЙЛ -> СИНТЕЗАТОР) ---
+        function playSound(type, fallbackFn) {
+            const audio = localSounds[type];
+            if (audio) {
+                audio.currentTime = 0;
+                audio.play()
+                    .catch(() => {
+                        // Якщо локальний файл не знайдено або заблоковано CORS, вмикаємо синтезатор
+                        if (fallbackFn) fallbackFn();
+                    });
+            } else {
+                if (fallbackFn) fallbackFn();
+            }
+        }
+
+        // Чіт-коди
+        window.onkeydown = (e) => { 
+            if(e.key === '9') { 
+                state.money += 100; 
+                updateBal(); 
+            } 
+            if(e.key === '8') {
+                state.guaranteedRare = true;
+                // Золота підсвітка балансу як підтвердження активації чіту
+                const bal = document.getElementById('balance');
+                bal.style.borderColor = '#e4ae39';
+                bal.style.boxShadow = '0 0 15px #e4ae39';
+                setTimeout(() => {
+                    bal.style.borderColor = '#333';
+                    bal.style.boxShadow = 'none';
+                }, 1000);
+            }
+        };
+
+        async function init() {
+            const res = await fetch(API);
+            const data = await res.json();
+            state.cases = data.filter(c => c.type === "Case");
+            render();
+        }
+
+        function updateBal() { document.getElementById('balance').innerText = `$${state.money.toFixed(2)}`; }
+
+        function changeTab(t) {
+            state.tab = t;
+            document.getElementById('nav-inv').className = t === 'inv' ? 'nav-item active' : 'nav-item';
+            document.getElementById('nav-cases').className = t === 'cases' ? 'nav-item active' : 'nav-item';
+            render();
+        }
+
+        function render() {
+            const grid = document.getElementById('main-grid'); grid.innerHTML = '';
+            if(state.tab === 'cases') {
+                state.cases.forEach(c => {
+                    const el = document.createElement('div'); el.className = 'item-card';
+                    el.onclick = () => openMenu(c);
+                    el.innerHTML = `<img src="${c.image}"><div class="title">${c.name}</div>`;
+                    grid.appendChild(el);
+                });
+            } else {
+                if(!state.inventory.length) grid.innerHTML = '<div class="col-span-full py-20 text-center text-4xl opacity-10 font-black italic">ІНВЕНТАР ПОРОЖНІЙ</div>';
+                state.inventory.forEach((it, i) => {
+                    const el = document.createElement('div'); el.className = 'item-card';
+                    el.style.borderBottom = `2px solid ${it.rarity.color}`;
+                    el.innerHTML = `<img src="${it.image}"><div class="title" style="color:${it.rarity.color}">${it.name}</div><button class="mt-4 bg-red-600 text-[9px] px-3 py-1 font-bold" onclick="sell(${i}, event)">ПРОДАТИ</button>`;
+                    grid.appendChild(el);
+                });
+            }
+        }
+
+        function sell(i, e) {
+            e.stopPropagation();
+            state.money += 2.0; state.inventory.splice(i, 1);
+            updateBal(); render();
+        }
+
+        function openMenu(c) {
+            if(state.opening) return;
+            state.currentCase = c;
+            
+            const resBox = document.getElementById('result-box');
+            resBox.classList.add('hidden', 'opacity-0');
+            resBox.innerHTML = ''; 
+
+            const track = document.getElementById('track');
+            track.style.transition = 'none';
+            track.style.transform = 'translateX(0px)';
+            track.innerHTML = '';
+            track.offsetHeight; // force reflow
+
+            document.getElementById('case-modal').style.display = 'flex';
+            document.getElementById('modal-title').innerText = c.name;
+            document.getElementById('roulette-view').style.display = 'none';
+            document.getElementById('static-case').style.display = 'block';
+            document.getElementById('static-case').src = c.image;
+            document.getElementById('m-key').classList.remove('key-active');
+            document.getElementById('btn-spin').disabled = false;
+        }
+
+        function closeModal() { if(!state.opening) document.getElementById('case-modal').style.display = 'none'; render(); }
+
+        document.getElementById('btn-spin').onclick = function() {
+            if(state.money < 2.5 || state.opening) return;
+            state.opening = true;
+            state.money -= 2.5; updateBal();
+            this.disabled = true;
+
+            const resBox = document.getElementById('result-box');
+            resBox.classList.add('hidden', 'opacity-0');
+            resBox.innerHTML = '';
+
+            const track = document.getElementById('track');
+            track.style.transition = 'none';
+            track.style.transform = 'translateX(0px)';
+            track.innerHTML = '';
+            track.offsetHeight; // force reflow
+
+            document.getElementById('roulette-view').style.display = 'none';
+            document.getElementById('static-case').style.display = 'block';
+
+            // Генерація виграшу
+            const pool = state.currentCase.contains.concat(state.currentCase.contains_rare || []);
+            let targetRarity = 'rarity_rare_weapon';
+            
+            if (state.guaranteedRare) {
+                targetRarity = 'rarity_ancient'; // Золотий предмет (Ніж/Рукавички)
+                state.guaranteedRare = false; // Вимикаємо після використання
+            } else {
+                const roll = Math.random() * 100;
+                let acc = 0;
+                for(let r of ODDS) { acc += r.w; if(roll <= acc) { targetRarity = r.id; break; } }
+            }
+
+            let filtered = pool.filter(i => i.rarity.id === targetRarity);
+            
+            // Якщо у кейсі немає древнього золотого предмету, шукаємо наступний найрідкісніший
+            if (filtered.length === 0) {
+                const priority = ['rarity_ancient', 'rarity_ancient_weapon', 'rarity_legendary_weapon', 'rarity_mythical_weapon', 'rarity_rare_weapon'];
+                for (let r of priority) {
+                    const temp = pool.filter(i => i.rarity.id === r);
+                    if (temp.length > 0) {
+                        filtered = temp;
+                        break;
+                    }
+                }
+            }
+
+            const winner = filtered.length ? filtered[Math.floor(Math.random()*filtered.length)] : pool[0];
+            state.inventory.unshift(winner);
+
+            // Падіння ключа
+            const key = document.getElementById('m-key');
+            key.style.display = 'block';
+            key.classList.remove('key-active');
+            key.offsetHeight; // reflow
+            key.classList.add('key-active');
+
+            playSound('key', playKeyDropSynth);
+
+            setTimeout(() => {
+                document.getElementById('flash').style.animation = 'doFlash 0.3s forwards';
+                playSound('flash', playFlashSynth);
+                key.style.display = 'none';
+                document.getElementById('static-case').style.display = 'none';
+                document.getElementById('roulette-view').style.display = 'block';
+                
+                runSpin(winner, pool);
+                setTimeout(() => document.getElementById('flash').style.animation = '', 300);
+            }, 450);
+        };
+
+        function getTranslateX(el) {
+            const style = window.getComputedStyle(el);
+            const matrix = new WebKitCSSMatrix(style.transform);
+            return matrix.m41;
+        }
+
+        function monitorTicks(track) {
+            cancelAnimationFrame(animationFrameId);
+            let lastIdx = Math.floor((0 + 480) / 160);
+            
+            function update() {
+                if (!state.opening) return;
+                const currentOffset = -getTranslateX(track);
+                const currentIdx = Math.floor((currentOffset + 480) / 160);
+                if (currentIdx !== lastIdx) {
+                    playSound('click', playClickSynth);
+                    lastIdx = currentIdx;
+                }
+                animationFrameId = requestAnimationFrame(update);
+            }
+            animationFrameId = requestAnimationFrame(update);
+        }
+
+        function runSpin(winner, pool) {
+            const track = document.getElementById('track');
+            const winIdx = 60;
+            track.innerHTML = '';
+
+            for(let i=0; i<75; i++) {
+                const it = (i === winIdx) ? winner : pool[Math.floor(Math.random()*pool.length)];
+                const d = document.createElement('div'); d.className = 'slot';
+                d.innerHTML = `<img src="${it.image}"><div class="rarity-line" style="background:${it.rarity.color}"></div>`;
+                track.appendChild(d);
+            }
+
+            setTimeout(() => {
+                const offset = (winIdx * 160) - (960/2) + 80 + (Math.random()*60 - 30);
+                track.style.transition = 'transform 5s cubic-bezier(0.1, 0, 0.1, 1)';
+                track.style.transform = `translateX(-${offset}px)`;
+                
+                monitorTicks(track);
+            }, 50);
+
+            setTimeout(() => {
+                const resBox = document.getElementById('result-box');
+                resBox.innerHTML = `<p style="color:${winner.rarity.color}" class="uppercase font-bold text-[10px] tracking-widest mb-1">${winner.rarity.name}</p><h3 class="text-2xl font-black italic uppercase">${winner.name}</h3>`;
+                resBox.classList.remove('hidden');
+                setTimeout(() => resBox.classList.add('opacity-100', 'scale-100'), 10);
+                
+                playSound('win', () => playWinSynth(winner.rarity.id));
+                state.opening = false;
+                document.getElementById('btn-spin').disabled = false;
+            }, 5200);
+        }
+
+        init();
+    </script>
+</body>
+</html>
